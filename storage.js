@@ -191,6 +191,7 @@ function subscribeToEvents(onChange) {
 // pas), donc aucun impact sur le comportement de l'app.
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
+    SUPABASE_URL, SUPABASE_ANON_KEY,
     toISODate, fromISODate, rowToEvent, eventToRow,
     rowToPerson, personToRow,
     listPeople, listEvents, createEvent, updateEvent, deleteEvent,

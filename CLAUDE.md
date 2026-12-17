@@ -47,6 +47,14 @@ réseau sortant. Sert son propre serveur statique local
 Pour tester en local dans le navigateur : ouvrir `arc-diagram.html`
 directement (pas de serveur requis).
 
+## Créer / modifier des évènements depuis Claude
+
+`.mcp.json` déclare un serveur MCP local (`mcp/server.js`, sans dépendance ;
+logique dans `mcp/tools.js`) : `list_people`, `list_events`, `create_events`,
+`update_events`. Il écrit dans la vraie base avec la clé publique de
+`storage.js` ; pas de suppression (elle reste dans l'UI web). Montrer un
+récapitulatif et attendre l'accord avant d'écrire.
+
 ## Architecture
 
 Trois scripts, chargés dans cet ordre et couplés par des bindings de module
