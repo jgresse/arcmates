@@ -104,7 +104,7 @@ au niveau global (pas d'imports ES) :
    (progression, pause, gestes) et image à partager (canvas). Noms et titres
    viennent d'une base ouverte en écriture : nœuds texte uniquement, jamais
    `innerHTML`. Les artistes et salles sont déduits du titre `Artiste @ Salle`.
-   Maquette et intentions : `plans/almanarc-v2.md`.
+   Lien direct : `arc-diagram.html#almanarc` ou `#almanarc=2026`.
 
 Ces fichiers partagent des variables globales (`people`, `events`,
 `allArcs`, `color`, etc. déclarées dans `data.js`) plutôt que d'être

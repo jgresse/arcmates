@@ -12,7 +12,7 @@ const {
   AVATAR_EMOJIS, buildPeople, computeArcsForPerson, applyRealtimeChange,
   needsIdentitySelection, needsProfileCompletion,
   availableYears, computeAlmanarcGroupe, computeAlmanarcPersonne,
-  parseConcertTitle, almanarcTimeline, almanarcProfile,
+  parseAlmanarcHash, parseConcertTitle, almanarcTimeline, almanarcProfile,
   diaporamaWindow
 } = require("../data.js");
 
@@ -246,6 +246,13 @@ test("parseConcertTitle() sépare artiste et salle sur le dernier @", () => {
   assert.deepEqual(parseConcertTitle("Foals @ Nîmes"), { artist: "Foals", venue: "Nîmes" });
   assert.deepEqual(parseConcertTitle("Rock en Seine"), { artist: "Rock en Seine", venue: null });
   assert.deepEqual(parseConcertTitle("Foals @ "), { artist: "Foals", venue: null });
+});
+
+test("parseAlmanarcHash() reconnaît le lien direct, avec ou sans année", () => {
+  assert.deepEqual(parseAlmanarcHash("#almanarc"), { year: null });
+  assert.deepEqual(parseAlmanarcHash("#almanarc=2026"), { year: 2026 });
+  assert.equal(parseAlmanarcHash("#almanarc=26"), null);
+  assert.equal(parseAlmanarcHash(""), null);
 });
 
 test("almanarcTimeline() relie les évènements consécutifs de chaque personne", () => {

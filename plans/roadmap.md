@@ -84,7 +84,7 @@
       `events`/`people` déjà chargés, zéro backend en plus. Implémenté (plan
       d'origine supprimé une fois livré).
 - [x] **Almanarc v2** — story plein écran façon Wrapped, nouvelles stats et
-      partage en image (cf. [`plans/almanarc-v2.md`](almanarc-v2.md)).
+      partage en image. Implémenté (plan d'origine supprimé une fois livré).
 - [ ] Almanarc « Depuis toujours » — option en plus des années, pour les
       personnes qui ont peu d'évènements sur une seule.
 - [x] Menu des personnes: ajouter une barre de scroll — implémenté

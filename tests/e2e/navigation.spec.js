@@ -129,4 +129,13 @@ test.describe("arc-diagram.html — Almanarc", () => {
     await page.click("#almanarc-modal-close");
     await expect(page.locator("#almanarc-modal")).toBeHidden();
   });
+
+  test("le lien direct #almanarc=année ouvre la couverture, et fermer retire le lien", async ({ page }) => {
+    await page.goto("/arc-diagram.html#almanarc=2025");
+    await expect(page.locator(".al-year")).toHaveText("2025");
+
+    await page.click("#almanarc-modal-close");
+    await expect(page.locator("#almanarc-modal")).toBeHidden();
+    await expect(page).toHaveURL(/\/arc-diagram\.html$/);
+  });
 });

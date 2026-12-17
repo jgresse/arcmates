@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------
-   ALMANARC — le bilan annuel en story plein écran, cf. plans/almanarc-v2.md.
+   ALMANARC — le bilan annuel en story plein écran.
    Calculs dans data.js (computeAlmanarcGroupe/computeAlmanarcPersonne) ; ici
    le lecteur (#almanarc-modal), les slides et l'image à partager. Chargé
    après chart.js, dont il réutilise getCurrentPersonId(), closeDrawer() et
@@ -589,9 +589,11 @@ function alPrev() {
   if (almanarc.index >= 0) alShow(almanarc.index - 1);
 }
 
-function openAlmanarc() {
+// `year` vient d'un lien direct ; une année sans rien à montrer est ignorée.
+function openAlmanarc(year) {
   closeDrawer();
-  almanarc.year = new Date().getFullYear();
+  const current = new Date().getFullYear();
+  almanarc.year = availableYears().includes(year) ? year : current;
   almanarc.picking = false;
   almanarcModal.classList.remove("hidden");
   alShowCover();
@@ -607,6 +609,13 @@ function closeAlmanarc() {
   alStopTimer();
   almanarcModal.classList.add("hidden");
   almanarcStage.replaceChildren();
+  // Sinon un rechargement de la page rouvrirait l'Almanarc.
+  if (parseAlmanarcHash(location.hash)) history.replaceState(null, "", location.pathname + location.search);
+}
+
+function openAlmanarcFromHash() {
+  const link = parseAlmanarcHash(location.hash);
+  if (link && people.length) openAlmanarc(link.year);
 }
 
 /* ---------- gestes et clavier ---------- */
@@ -662,7 +671,10 @@ window.addEventListener("resize", () => {
   if (slide) alFit(slide);
 });
 
-almanarcOpenBtn.addEventListener("click", openAlmanarc);
+almanarcOpenBtn.addEventListener("click", () => openAlmanarc());
+// Lien direct, à l'arrivée sur la page ou collé dans un onglet déjà ouvert.
+booted.then(openAlmanarcFromHash);
+window.addEventListener("hashchange", openAlmanarcFromHash);
 almanarcCloseBtn.addEventListener("click", closeAlmanarc);
 almanarcPrevBtn.addEventListener("click", alPrev);
 almanarcNextBtn.addEventListener("click", alNext);

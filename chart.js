@@ -1381,4 +1381,5 @@ async function boot() {
 // Bouton fermeture modal mobile
 document.getElementById("mobile-modal-close").addEventListener("click", closeAddPanel);
 
-boot();
+// Gardée pour almanarc.js, qui ouvre un lien direct une fois les données là.
+const booted = boot();

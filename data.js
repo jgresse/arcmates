@@ -134,7 +134,7 @@ function recomputeArcs() {
 }
 
 /* ---------------------------------------------------------
-   3ter) ALMANARC — bilan annuel (groupe + par personne), cf. plans/almanarc-v2.md.
+   3ter) ALMANARC — bilan annuel (groupe + par personne).
    Calcul pur, appelé par almanarc.js pour construire les slides. Un évènement
    compte dans l'année de sa date de *début* (`date`) : un évènement à cheval
    sur deux années ne compte pas double. Partout, les ex-aequo sont départagés
@@ -145,6 +145,13 @@ function recomputeArcs() {
 function availableYears(eventsList = events) {
   const years = new Set(eventsList.map(e => e.date.getFullYear()));
   return [...years].sort((a, b) => b - a);
+}
+
+// Lien direct : "#almanarc" (année en cours) ou "#almanarc=2026". Renvoie null
+// si l'adresse ne vise pas l'Almanarc.
+function parseAlmanarcHash(hash) {
+  const match = /^#almanarc(?:=(\d{4}))?$/.exec(hash);
+  return match ? { year: match[1] ? Number(match[1]) : null } : null;
 }
 
 // Map clé -> nombre d'occurrences ; `keysOf` renvoie les clés d'un élément.
@@ -405,7 +412,7 @@ if (typeof module !== "undefined" && module.exports) {
     buildPeople, computeArcsForPerson, applyRealtimeChange,
     needsIdentitySelection, needsProfileCompletion,
     availableYears, computeAlmanarcGroupe, computeAlmanarcPersonne,
-    parseConcertTitle, almanarcTimeline, almanarcProfile,
+    parseAlmanarcHash, parseConcertTitle, almanarcTimeline, almanarcProfile,
     diaporamaWindow
   };
 }
