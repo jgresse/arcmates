@@ -110,3 +110,23 @@ test.describe("arc-diagram.html — ajout de personne (navigation seule)", () =>
     await expect(page.locator("#person-modal")).toHaveClass(/hidden/);
   });
 });
+
+// Lecture seule : l'Almanarc ne fait qu'afficher les données déjà chargées.
+test.describe("arc-diagram.html — Almanarc", () => {
+  test("s'ouvre depuis le drawer, lance la story du groupe et se ferme", async ({ page }) => {
+    await page.goto("/arc-diagram.html");
+    await expect(page.locator("#whoareyou-modal")).toBeVisible();
+    await dismissWhoAreYou(page);
+
+    await page.click("#drawer-toggle");
+    await page.click("#almanarc-btn");
+    await expect(page.locator(".al-s-cover")).toBeVisible();
+
+    await page.click(".al-choice.on");
+    await expect(page.locator(".al-s-cover")).toHaveCount(0);
+    await expect(page.locator("#almanarc-bars .current")).toHaveCount(1);
+
+    await page.click("#almanarc-modal-close");
+    await expect(page.locator("#almanarc-modal")).toBeHidden();
+  });
+});

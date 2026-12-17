@@ -1,0 +1,180 @@
+/* ---------------------------------------------------------
+   ALMANARC — story plein écran (cf. almanarc.js, plans/almanarc-v2.md).
+   Tailles en unités de conteneur (cqw) : une slide garde ses proportions
+   quel que soit l'écran. Tout est préfixé "al-".
+--------------------------------------------------------- */
+
+.al-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  background: #0b0b0b; color: #fff;
+}
+.al-overlay.hidden { display: none; }
+.al-story {
+  position: relative; overflow: hidden; container-type: size; flex: none;
+  width: min(100vw, 56.25vh); height: 100vh;
+  width: min(100vw, 56.25dvh); height: 100dvh;
+  font-family: "Space Grotesk", system-ui, sans-serif;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.al-side { display: none; }
+@media (min-width: 700px) { .al-side { display: block; } }
+
+/* :where() = spécificité nulle, les classes ci-dessous gagnent toujours. */
+:where(.al-story *) { margin: 0; padding: 0; box-sizing: border-box; }
+:where(.al-story button) { font-family: inherit; color: inherit; cursor: pointer; }
+
+.al-stage { position: absolute; inset: 0; cursor: pointer; }
+.al-bars { position: absolute; z-index: 5; top: 2.5cqw; left: 3cqw; right: 3cqw; display: flex; gap: 1.2cqw; pointer-events: none; }
+.al-bars span { flex: 1; height: 1cqw; border-radius: 9px; background: rgba(127, 127, 127, .45); overflow: hidden; }
+.al-bars i { display: block; height: 100%; width: 0; background: #fff; mix-blend-mode: difference; }
+.al-bars .done i { width: 100%; }
+.al-bars .current i { animation: al-fill 10s linear forwards; } /* = ALMANARC_DURATION_MS */
+.al-close {
+  position: absolute; z-index: 6; top: 5cqw; right: 3cqw;
+  width: 9cqw; height: 9cqw; min-width: 32px; min-height: 32px;
+  border: 0; border-radius: 50%; background: rgba(0, 0, 0, .35); font-size: 4.5cqw;
+}
+.al-paused .al-slide *, .al-paused .al-bars i { animation-play-state: paused !important; }
+
+/* ---------- base des slides ---------- */
+.al-slide { position: absolute; inset: 0; overflow: hidden; background: var(--bg); color: var(--fg); padding: 14cqw 7cqw 7cqw; }
+.al-body { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
+.al-body > * { flex-shrink: 0; }
+.al-deco { position: absolute; pointer-events: none; }
+.al-display { font-family: Anton, Impact, "Arial Narrow", sans-serif; font-weight: 400; text-transform: uppercase; line-height: .98; }
+.al-kicker { font-weight: 700; font-size: 5.2cqw; line-height: 1.3; }
+.al-foot { margin-top: auto !important; padding-top: 3cqw !important; font-weight: 700; font-size: 4.4cqw; line-height: 1.4; }
+.al-center { text-align: center; }
+.al-chip { display: inline-block; border: 0; background: var(--fg); color: var(--bg); border-radius: 99px; padding: 1.6cqw 3.6cqw; font-weight: 700; font-size: 4.2cqw; }
+
+.al-in { animation: al-in .7s cubic-bezier(.2, .9, .2, 1) backwards; }
+.al-pop { animation: al-pop .8s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+
+/* ---------- couverture ---------- */
+.al-s-cover { --bg: #4b1df2; --fg: #d7ff3a; cursor: default; }
+.al-s-cover h1 { font-size: 27cqw; }
+.al-year-row { display: flex; align-items: center; justify-content: space-between; color: #fff; }
+.al-year { font-size: 34cqw; }
+.al-year-step { border: 0; background: none; font-size: 14cqw; line-height: 1; padding: 0 2cqw; }
+.al-year-step:disabled { opacity: .25; cursor: default; }
+.al-choices { margin-top: auto !important; display: grid; gap: 3cqw; }
+.al-choice { border: .8cqw solid var(--fg); border-radius: 99px; background: none; color: var(--fg) !important; padding: 3.4cqw; font-weight: 700; font-size: 5cqw; }
+.al-choice.on { background: var(--fg); color: var(--bg) !important; }
+.al-people { margin-top: auto !important; max-height: 68cqw; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 2cqw; touch-action: pan-y; }
+.al-people .al-chip { color: var(--bg); }
+.al-people .al-back { background: none; color: var(--fg); border: .6cqw solid var(--fg); }
+.al-arcs { right: -30cqw; top: 22cqw; width: 66cqw; }
+.al-arcs path, .al-frise path { fill: none; stroke-linecap: round; stroke-dasharray: 1; animation: al-draw 1.5s ease-out backwards; }
+.al-arcs path { stroke-width: 9; }
+
+/* ---------- le chiffre ---------- */
+.al-s-count { --bg: #ff4d8d; --fg: #2b0015; }
+.al-rings { width: 150cqw; height: 150cqw; left: -25cqw; top: 2cqw; border-radius: 50%;
+  background: repeating-radial-gradient(circle, rgba(255, 255, 255, .2) 0 4cqw, transparent 4cqw 9cqw); }
+.al-big { font-size: 84cqw; line-height: .98; text-align: center; margin-top: 3cqw !important; }
+.al-word { font-size: 18cqw; text-align: center; }
+.al-years { display: flex; align-items: flex-end; gap: 1cqw; height: 28cqw; margin-top: 5cqw !important; }
+.al-years b { flex: 1; background: rgba(43, 0, 21, .35); transform-origin: bottom; animation: al-grow-y .8s cubic-bezier(.2, .9, .2, 1) backwards; }
+.al-years b.current { background: #fff; animation-delay: 1s; }
+.al-axis { display: flex; justify-content: space-between; font-weight: 700; font-size: 3.6cqw; margin-top: 1.5cqw !important; }
+.al-s-count .al-center { margin-top: 4cqw !important; }
+.al-types { margin-top: 5cqw !important; display: grid; gap: 2cqw; }
+.al-type { font-weight: 700; font-size: 4cqw; }
+.al-type b { display: block; height: 3cqw; margin-top: 1cqw; background: #fff; }
+
+/* ---------- bande-son ---------- */
+.al-s-bill { --bg: #c8f53b; --fg: #0c2a1e; text-align: center; }
+.al-s-bill h2 { font-size: 12cqw; }
+.al-bill { margin: auto 0 !important; }
+.al-act { border-top: .7cqw solid var(--fg); padding: 1.6cqw 0 1cqw !important; }
+.al-act strong { display: block; font-family: Anton, Impact, sans-serif; font-weight: 400; text-transform: uppercase; line-height: 1.05; overflow: hidden; }
+.al-act small { font-weight: 700; font-size: 3.5cqw; }
+.al-others { border-top: .7cqw solid var(--fg); padding-top: 2cqw !important; font: 400 5.4cqw/1.35 Anton, Impact, sans-serif; text-transform: uppercase; }
+.al-marquee { margin: 0 -7cqw !important; background: var(--fg); color: var(--bg); overflow: hidden; white-space: nowrap; padding: 2cqw 0 !important; transform: rotate(-3deg) scale(1.04); }
+.al-marquee div { display: inline-block; font: 400 7cqw Anton, Impact, sans-serif; text-transform: uppercase; animation: al-marquee 12s linear infinite; }
+
+/* ---------- voyages ---------- */
+.al-s-trip { --bg: #00c2a8; --fg: #03241f; }
+.al-s-trip h2 { font-size: 19cqw; margin: 2cqw 0 6cqw !important; }
+.al-ticket { background: #fff4d6; border-radius: 3cqw; padding: 2.5cqw 4cqw !important; margin-bottom: 2.5cqw !important; border-left: 1cqw dashed var(--fg); }
+.al-ticket strong { display: block; font: 400 8.5cqw/1.15 Anton, Impact, sans-serif; text-transform: uppercase; overflow: hidden; }
+.al-ticket small { font-weight: 700; font-size: 3.6cqw; }
+.al-orbit { width: 110cqw; height: 110cqw; right: -55cqw; bottom: -45cqw; border-radius: 50%; border: 5cqw dashed rgba(255, 255, 255, .45); animation: al-spin 30s linear infinite; }
+
+/* ---------- plus gros rassemblement ---------- */
+.al-s-crowd { --bg: #ff5a1f; --fg: #0b1440; }
+.al-q { font-size: 10.5cqw; }
+.al-s-crowd .al-answer { animation-delay: 1.6s; }
+.al-s-crowd h2 { color: #fff; margin-top: 5cqw !important; overflow: hidden; }
+.al-crowd { display: flex; flex-wrap: wrap; gap: 1.6cqw; margin-top: 4cqw !important; }
+.al-crowd .al-chip { padding: 1.2cqw 3cqw; font-size: 3.8cqw; }
+.al-sun { width: 95cqw; height: 95cqw; right: -48cqw; bottom: -42cqw; border-radius: 50%; animation: al-spin 30s linear infinite;
+  background: repeating-conic-gradient(#ffb21f 0 10deg, transparent 10deg 20deg); }
+
+/* ---------- classements ---------- */
+.al-s-rank { --bg: #1f3bff; --fg: #fff4d6; }
+.al-s-rank h2 { font-size: 16cqw; margin: 1cqw 0 6cqw !important; }
+.al-rank { display: grid; grid-template-columns: 14cqw minmax(0, 1fr); align-items: center; margin-bottom: 4cqw !important; }
+.al-n { font: 400 16cqw/1 Anton, Impact, sans-serif; }
+.al-name { font: 400 10cqw/1.15 Anton, Impact, sans-serif; text-transform: uppercase; overflow: hidden; }
+.al-bar { height: 7cqw; background: var(--fg); margin-top: 1.5cqw !important; transform-origin: left; animation: al-grow-x 1s .4s cubic-bezier(.2, .9, .2, 1) backwards;
+  color: var(--bg); font-weight: 700; font-size: 4.4cqw; line-height: 7cqw; text-align: right; padding-right: 2cqw !important; white-space: nowrap; }
+.al-tied { display: flex; flex-wrap: wrap; gap: 1.6cqw; margin-top: 2cqw !important; }
+.al-tied .al-chip { padding: 1.2cqw 3cqw; font-size: 3.8cqw; }
+.al-waves { left: 0; bottom: 0; width: 100%; height: 32cqw; }
+
+/* ---------- profil ---------- */
+.al-s-profile { --bg: #ffd21f; --fg: #2a0a4a; }
+.al-s-profile h2 { font-size: 21cqw; margin-top: 2cqw !important; }
+.al-shape { align-self: center; width: 46cqw; height: 46cqw; margin: 4cqw 0 !important; }
+.al-shape svg { width: 100%; height: 100%; animation: al-spin 24s linear infinite; }
+.al-stats { margin-top: auto !important; padding-top: 3cqw !important; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2cqw; }
+.al-stats div { border-top: .8cqw solid var(--fg); padding-top: 1.5cqw !important; font-weight: 700; font-size: 3.6cqw; }
+.al-stats b { display: block; font: 400 13cqw/1.1 Anton, Impact, sans-serif; }
+
+/* ---------- finale ---------- */
+.al-s-final { --bg: #24067a; --fg: #fff; padding: 12cqw 5cqw 5cqw; text-align: center; }
+.al-burst { left: -75cqw; top: -45cqw; width: 250cqw; height: 250cqw; border-radius: 50%; animation: al-spin 50s linear infinite;
+  background: repeating-conic-gradient(rgba(255, 255, 255, .07) 0 7deg, transparent 7deg 15deg); }
+.al-confetti { inset: 0; }
+.al-confetti i { position: absolute; width: 2.4cqw; height: 2.4cqw; animation: al-fall linear infinite; }
+.al-s-final h2 { font-size: 20cqw; color: #d7ff3a; text-shadow: .9cqw .9cqw 0 #ff4d8d, 1.8cqw 1.8cqw 0 #ff5a1f; }
+.al-yearline { display: flex; align-items: center; justify-content: center; gap: 4cqw; margin-top: 2cqw !important; }
+.al-yearline > p { font-size: 27cqw; }
+.al-sticker { position: relative; width: 28cqw; height: 28cqw; flex: none; }
+.al-sticker svg { width: 100%; height: 100%; animation: al-spin 12s linear infinite; }
+.al-sticker b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 400 14cqw/1 Anton, Impact, sans-serif; color: #24067a; }
+.al-who { font-size: 9cqw; color: #ffd21f; overflow: hidden; }
+.al-frise { width: 100%; height: 36cqw; margin-top: 1cqw !important; overflow: visible; }
+.al-frise path { stroke-width: 3.5; }
+.al-frise circle { fill: #fff; stroke: #24067a; stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: al-pop .6s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+.al-caption { font-weight: 700; font-size: 3.5cqw; margin-bottom: 2.5cqw !important; }
+.al-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.8cqw; }
+.al-tiles div { border-radius: 2.5cqw; padding: 2cqw 1cqw !important; font-weight: 700; font-size: 3.1cqw; line-height: 1.25; transform: rotate(var(--tilt)); box-shadow: 1cqw 1cqw 0 rgba(0, 0, 0, .3);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.al-tiles b { display: block; font: 400 9cqw/1.15 Anton, Impact, sans-serif; text-transform: uppercase; }
+.al-tape { margin: auto -8cqw 0 !important; background: #d7ff3a; color: #24067a; white-space: nowrap; overflow: hidden; padding: 1.4cqw 0 !important; transform: rotate(-3deg); text-align: left; }
+.al-tape div { display: inline-block; font: 400 6.4cqw Anton, Impact, sans-serif; text-transform: uppercase; animation: al-marquee 14s linear infinite; }
+.al-share { margin-top: 3.5cqw !important; border: 0; background: #fff; color: #000 !important; border-radius: 99px; padding: 3.4cqw !important; font-weight: 700; font-size: 4.8cqw; animation: al-beat 1.4s ease-in-out infinite; }
+
+/* ---------- année ou personne sans évènement ---------- */
+.al-s-empty { --bg: #4b1df2; --fg: #d7ff3a; }
+.al-s-empty .al-q { margin: auto 0 !important; }
+
+@keyframes al-fill { to { width: 100%; } }
+@keyframes al-in { from { opacity: 0; transform: translateY(9cqw); } }
+@keyframes al-pop { from { opacity: 0; transform: scale(.3) rotate(-12deg); } }
+@keyframes al-spin { to { transform: rotate(360deg); } }
+@keyframes al-draw { from { stroke-dashoffset: 1; } }
+@keyframes al-marquee { to { transform: translateX(-100%); } }
+@keyframes al-grow-x { from { transform: scaleX(0); } }
+@keyframes al-grow-y { from { transform: scaleY(0); } }
+@keyframes al-beat { 50% { transform: scale(1.04); } }
+@keyframes al-fall { from { transform: translateY(-70cqw) rotate(0); opacity: 0; } 15%, 80% { opacity: 1; } to { transform: translateY(70cqw) rotate(540deg); opacity: 0; } }
+
+.al-measuring, .al-measuring * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .al-story * { animation: none !important; }
+  .al-bars .current i { width: 100%; }
+}

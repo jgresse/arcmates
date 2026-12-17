@@ -134,166 +134,184 @@ function recomputeArcs() {
 }
 
 /* ---------------------------------------------------------
-   3ter) ALMANARC — bilan annuel (groupe + par personne), cf. plans/almanarc.md.
-   Calcul pur, appelé par chart.js (renderAlmanarcGroupe/renderAlmanarcPersonne)
-   pour peupler la modale. Un évènement compte dans l'année de sa date de
-   *début* (`date`) — `dateFin` est ignorée pour qu'un évènement à cheval sur
-   deux années ne compte pas double (cf. plan, section "Stats calculées").
+   3ter) ALMANARC — bilan annuel (groupe + par personne), cf. plans/almanarc-v2.md.
+   Calcul pur, appelé par almanarc.js pour construire les slides. Un évènement
+   compte dans l'année de sa date de *début* (`date`) : un évènement à cheval
+   sur deux années ne compte pas double. Partout, les ex-aequo sont départagés
+   par l'ordre de la liste de référence (EVENT_TYPES ou `peopleList`).
 --------------------------------------------------------- */
 
-// Années civiles distinctes présentes dans `eventsList` (déduites de `date`,
-// jamais `dateFin`), triées décroissant. Même pattern eventsList = events
-// que computeArcsForPerson pour rester testable sans Supabase.
+// Années civiles distinctes présentes dans `eventsList`, triées décroissant.
 function availableYears(eventsList = events) {
   const years = new Set(eventsList.map(e => e.date.getFullYear()));
   return [...years].sort((a, b) => b - a);
 }
 
-// Étant donné un ordre de référence (EVENT_TYPES, ou la liste des ids de
-// peopleList) et une Map clé -> nombre d'occurrences, renvoie la clé au
-// compte maximal — les ex-aequo sont départagés par l'ordre de `orderedKeys`
-// (le premier qui atteint le max l'emporte), PAS par l'ordre d'apparition
-// dans les données (cf. plan, décision #6 sur les ex-aequo). Renvoie null si
-// `counts` est vide (aucune occurrence).
-function pickMaxByOrder(orderedKeys, counts) {
-  let best = null;
-  for (const key of orderedKeys) {
-    const count = counts.get(key);
-    if (count !== undefined && (best === null || count > best.count)) {
-      best = { key, count };
-    }
-  }
-  return best;
-}
-
-// Clé canonique (indépendante de l'ordre des deux ids) pour indexer une Map
-// de paires co-taguées.
-function pairKey(idA, idB) {
-  return idA < idB ? `${idA}|${idB}` : `${idB}|${idA}`;
-}
-
-// Compte, pour chaque paire de personnes co-taguées ensemble dans un même
-// évènement, le nombre d'évènements de `eventsList` où les deux apparaissent.
-// Ne considère que les évènements taguant >= 2 personnes ; un évènement à 3+
-// personnes taguées contribue à CHAQUE paire qu'il contient (cf. plan :
-// [p1,p2,p3] compte pour (p1,p2), (p1,p3) et (p2,p3)). Helper interne partagé
-// par topDuo (bilan groupe) et topMate (bilan personne) — pas exporté.
-function countCoTaggedPairs(eventsList) {
+// Map clé -> nombre d'occurrences ; `keysOf` renvoie les clés d'un élément.
+function countBy(items, keysOf) {
   const counts = new Map();
-  for (const e of eventsList) {
-    const tagged = e.personnesTaguees;
-    if (!tagged || tagged.length < 2) continue;
-    for (let i = 0; i < tagged.length; i++) {
-      for (let j = i + 1; j < tagged.length; j++) {
-        const key = pairKey(tagged[i], tagged[j]);
-        counts.set(key, (counts.get(key) || 0) + 1);
-      }
-    }
+  for (const item of items) {
+    for (const key of keysOf(item)) counts.set(key, (counts.get(key) || 0) + 1);
   }
   return counts;
 }
 
-// Paire de personnes (parmi peopleList) co-taguée sur le plus d'évènements de
-// `eventsList`. Itère peopleList en double boucle (externe i, interne j > i)
-// pour que l'ordre d'ex-aequo suive l'ordre de peopleList, personA précédant
-// toujours personB — cf. plan. Renvoie null si aucune paire n'a de compte > 0.
-function computeTopDuo(eventsList, peopleList) {
-  const pairCounts = countCoTaggedPairs(eventsList);
-  let best = null;
-  for (let i = 0; i < peopleList.length; i++) {
-    for (let j = i + 1; j < peopleList.length; j++) {
-      const personA = peopleList[i];
-      const personB = peopleList[j];
-      const count = pairCounts.get(pairKey(personA.id, personB.id)) || 0;
-      if (count > 0 && (best === null || count > best.count)) {
-        best = { personA, personB, count };
-      }
-    }
-  }
-  return best;
+// Personnes présentes dans `counts`, par compte décroissant (tri stable).
+function rankPeople(counts, peopleList) {
+  return peopleList
+    .filter(p => counts.has(p.id))
+    .map(person => ({ person, count: counts.get(person.id) }))
+    .sort((a, b) => b.count - a.count);
 }
 
-// Personne (parmi peopleList, personId exclu) la plus souvent co-taguée avec
-// `personId` dans `eventsList`. Même mécanique que computeTopDuo, ancrée sur
-// une personne fixe plutôt que sur toutes les paires. Renvoie null si
-// `personId` ne partage aucun évènement avec quelqu'un d'autre.
-function computeTopMate(eventsList, personId, peopleList) {
-  const pairCounts = countCoTaggedPairs(eventsList);
-  let best = null;
-  for (const other of peopleList) {
-    if (other.id === personId) continue;
-    const count = pairCounts.get(pairKey(personId, other.id)) || 0;
-    if (count > 0 && (best === null || count > best.count)) {
-      best = { person: other, count };
-    }
-  }
-  return best;
+// "Artiste @ Salle" -> { artist, venue } ; sans "@", pas de salle.
+function parseConcertTitle(titre = "") {
+  const at = titre.lastIndexOf("@");
+  if (at === -1) return { artist: titre.trim(), venue: null };
+  return {
+    artist: titre.slice(0, at).trim() || titre.trim(),
+    venue: titre.slice(at + 1).trim() || null
+  };
 }
 
-// Bilan de groupe d'une année : total d'évènements, type dominant, personne
-// la plus active, plus grand voyageur, duo le plus fréquent. Tous les champs
-// (hors year/totalEvents) sont null si l'année n'a aucun évènement.
+function eventsOfAlmanarcYear(eventsList, year) {
+  return eventsList
+    .filter(e => e.date.getFullYear() === year)
+    .sort((a, b) => a.date - b.date);
+}
+
+// Ce qui se calcule pareil pour le groupe et pour une personne, à partir
+// d'évènements déjà filtrés et triés.
+function summarizeAlmanarcEvents(list) {
+  const typeCounts = countBy(list, e => [e.type]);
+  const types = EVENT_TYPES
+    .filter(type => typeCounts.has(type))
+    .map(type => ({ type, count: typeCounts.get(type) }))
+    .sort((a, b) => b.count - a.count);
+
+  const concerts = list
+    .filter(e => e.type === "Concert")
+    .map(e => ({ ...parseConcertTitle(e.titre), date: e.date, count: e.personnesTaguees.length }));
+
+  // Salle la plus fréquentée, seulement à partir de 2 passages.
+  const venueCounts = countBy(concerts, c => c.venue ? [c.venue.toLowerCase()] : []);
+  let topVenue = null;
+  for (const c of concerts) {
+    const count = c.venue ? venueCounts.get(c.venue.toLowerCase()) : 0;
+    if (count >= 2 && (topVenue === null || count > topVenue.count)) topVenue = { venue: c.venue, count };
+  }
+
+  // `days` reste null sans date de fin : la durée est inconnue, pas "1 jour".
+  const voyages = list
+    .filter(e => e.type === "Voyage")
+    .map(e => ({
+      titre: e.titre,
+      date: e.date,
+      days: e.dateFin ? Math.round((e.dateFin - e.date) / 86400000) + 1 : null
+    }));
+
+  const months = new Array(12).fill(0);
+  for (const e of list) months[e.date.getMonth()]++;
+
+  return { types, concerts, topVenue, voyages, months };
+}
+
+// Frise miniature : un nœud par évènement (dans l'ordre chronologique) et un
+// arc entre deux évènements consécutifs d'une même personne. `rank` numérote
+// les personnes qui ont au moins un arc, la plus présente d'abord.
+function almanarcTimeline(eventsList, peopleList = people) {
+  const sorted = [...eventsList].sort((a, b) => a.date - b.date);
+  const ranked = rankPeople(countBy(sorted, e => e.personnesTaguees), peopleList)
+    .filter(entry => entry.count > 1);
+  return {
+    nodes: sorted.map(e => ({ titre: e.titre, size: e.personnesTaguees.length })),
+    arcs: ranked.flatMap(({ person }, rank) => {
+      const at = sorted.flatMap((e, i) => e.personnesTaguees.includes(person.id) ? [i] : []);
+      return at.slice(1).map((to, k) => ({ personId: person.id, rank, from: at[k], to }));
+    })
+  };
+}
+
+// Bilan de groupe d'une année.
 function computeAlmanarcGroupe(year, eventsList = events, peopleList = people) {
-  const eventsOfYear = eventsList.filter(e => e.date.getFullYear() === year);
-  const totalEvents = eventsOfYear.length;
+  const list = eventsOfAlmanarcYear(eventsList, year);
+  const perYear = countBy(eventsList, e => [e.date.getFullYear()]);
 
-  if (totalEvents === 0) {
-    return { year, totalEvents, topType: null, mostActivePerson: null, topTraveler: null, topDuo: null };
+  // Meilleure des *autres* années (la plus récente en cas d'égalité) : un
+  // record se juge sur toute la frise, pas seulement sur le passé de `year`.
+  const bestOther = [...perYear]
+    .filter(([y]) => y !== year)
+    .sort((a, b) => b[1] - a[1] || b[0] - a[0])
+    .map(([y, count]) => ({ year: y, count }))[0] || null;
+
+  const firstYear = Math.min(year, ...perYear.keys());
+  const history = [];
+  for (let y = firstYear; y <= year; y++) history.push({ year: y, count: perYear.get(y) || 0 });
+
+  let biggest = null;
+  for (const e of list) {
+    const count = e.personnesTaguees.length;
+    if (count >= 2 && (biggest === null || count > biggest.count)) biggest = { event: e, count };
   }
 
-  const typeCounts = new Map();
-  for (const e of eventsOfYear) typeCounts.set(e.type, (typeCounts.get(e.type) || 0) + 1);
-  const topTypeEntry = pickMaxByOrder(EVENT_TYPES, typeCounts);
-  const topType = topTypeEntry ? { type: topTypeEntry.key, count: topTypeEntry.count } : null;
+  const ranking = rankPeople(countBy(list, e => e.personnesTaguees), peopleList);
 
-  const personCounts = new Map();
-  for (const e of eventsOfYear) {
-    for (const pid of e.personnesTaguees) personCounts.set(pid, (personCounts.get(pid) || 0) + 1);
-  }
-  const activeEntry = pickMaxByOrder(peopleList.map(p => p.id), personCounts);
-  const mostActivePerson = activeEntry
-    ? { person: peopleList.find(p => p.id === activeEntry.key), count: activeEntry.count }
-    : null;
+  // "Nouvelles têtes" : aucun évènement avant `year`. Sans objet pour la
+  // toute première année de la frise, où tout le monde serait nouveau.
+  const earlier = eventsList.filter(e => e.date.getFullYear() < year);
+  const known = new Set(earlier.flatMap(e => e.personnesTaguees));
+  const newcomers = earlier.length === 0 ? [] : ranking.map(r => r.person).filter(p => !known.has(p.id));
 
-  const voyageCounts = new Map();
-  for (const e of eventsOfYear) {
-    if (e.type !== "Voyage") continue;
-    for (const pid of e.personnesTaguees) voyageCounts.set(pid, (voyageCounts.get(pid) || 0) + 1);
-  }
-  const travelerEntry = pickMaxByOrder(peopleList.map(p => p.id), voyageCounts);
-  const topTraveler = travelerEntry
-    ? { person: peopleList.find(p => p.id === travelerEntry.key), count: travelerEntry.count }
-    : null;
-
-  const duo = computeTopDuo(eventsOfYear, peopleList);
-  const topDuo = duo ? { personA: duo.personA, personB: duo.personB, count: duo.count } : null;
-
-  return { year, totalEvents, topType, mostActivePerson, topTraveler, topDuo };
+  return {
+    year,
+    totalEvents: list.length,
+    previousCount: perYear.get(year - 1) || 0,
+    bestOther,
+    history,
+    biggest,
+    ranking,
+    newcomers,
+    peopleCount: peopleList.length,
+    ...summarizeAlmanarcEvents(list),
+    timeline: almanarcTimeline(list, peopleList)
+  };
 }
 
-// Bilan individuel d'une année pour `personId` : nombre d'évènements où elle
-// est taguée, son type dominant, son meilleur mate de l'année. Tous les
-// champs (hors personId/year/totalEvents) sont null si elle n'a aucun
-// évènement cette année-là.
+// Profil de l'année, façon "personnalité d'écoute" : une clé, les libellés
+// sont dans almanarc.js.
+function almanarcProfile(types, totalEvents) {
+  if (totalEvents === 0) return null;
+  if (totalEvents === 1) return "comete";
+  if (types[0].count / totalEvents < 0.6) return "touche";
+  return {
+    "Concert": "pit",
+    "Voyage": "passeport",
+    "Fête / Anniversaire": "fete",
+    "Rencontre / Retrouvaille": "retrouvailles",
+    "Déménagement": "cartons"
+  }[types[0].type] || "touche";
+}
+
+// Bilan individuel d'une année pour `personId`.
 function computeAlmanarcPersonne(personId, year, eventsList = events, peopleList = people) {
-  const eventsOfYear = eventsList.filter(
-    e => e.date.getFullYear() === year && e.personnesTaguees.includes(personId)
-  );
-  const totalEvents = eventsOfYear.length;
+  const yearList = eventsOfAlmanarcYear(eventsList, year);
+  const list = yearList.filter(e => e.personnesTaguees.includes(personId));
+  const totalEvents = list.length;
 
-  if (totalEvents === 0) {
-    return { personId, year, totalEvents, topType: null, topMate: null };
-  }
+  const ranking = rankPeople(countBy(yearList, e => e.personnesTaguees), peopleList);
+  const rank = totalEvents === 0 ? null : 1 + ranking.filter(r => r.count > totalEvents).length;
 
-  const typeCounts = new Map();
-  for (const e of eventsOfYear) typeCounts.set(e.type, (typeCounts.get(e.type) || 0) + 1);
-  const topTypeEntry = pickMaxByOrder(EVENT_TYPES, typeCounts);
-  const topType = topTypeEntry ? { type: topTypeEntry.key, count: topTypeEntry.count } : null;
-
-  const mate = computeTopMate(eventsOfYear, personId, peopleList);
-  const topMate = mate ? { person: mate.person, count: mate.count } : null;
-
-  return { personId, year, totalEvents, topType, topMate };
+  const summary = summarizeAlmanarcEvents(list);
+  return {
+    personId,
+    year,
+    totalEvents,
+    rank,
+    topMates: rankPeople(countBy(list, e => e.personnesTaguees.filter(id => id !== personId)), peopleList),
+    profile: almanarcProfile(summary.types, totalEvents),
+    ...summary,
+    timeline: almanarcTimeline(list, peopleList)
+  };
 }
 
 /* ---------------------------------------------------------
@@ -387,6 +405,7 @@ if (typeof module !== "undefined" && module.exports) {
     buildPeople, computeArcsForPerson, applyRealtimeChange,
     needsIdentitySelection, needsProfileCompletion,
     availableYears, computeAlmanarcGroupe, computeAlmanarcPersonne,
+    parseConcertTitle, almanarcTimeline, almanarcProfile,
     diaporamaWindow
   };
 }

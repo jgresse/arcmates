@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **Arcmates** — frise chronologique verticale, collaborative (arc diagram) rendue avec D3.js.
 Chaque personne a ses évènements reliés par des arcs de couleur le long d'un
 tronc temporel. Pas de build/bundler : `arc-diagram.html` charge D3 et le SDK
-Supabase (CDN), puis `data.js`, `storage.js`, `chart.js` en `<script>`
+Supabase (CDN), puis `data.js`, `storage.js`, `chart.js`, `almanarc.js` en `<script>`
 classiques — l'app tourne telle quelle en ouvrant le fichier HTML.
 
 Persistance : Supabase (Postgres géré), lu/écrit directement depuis le client
@@ -57,7 +57,7 @@ récapitulatif et attendre l'accord avant d'écrire.
 
 ## Architecture
 
-Trois scripts, chargés dans cet ordre et couplés par des bindings de module
+Quatre scripts, chargés dans cet ordre et couplés par des bindings de module
 au niveau global (pas d'imports ES) :
 
 1. **`data.js`** — modèle statique (types d'évènements, couleurs, emojis) +
@@ -98,7 +98,15 @@ au niveau global (pas d'imports ES) :
    contournable), envoie un email à l'admin à chaque création. Setup manuel
    de cette fonction : `INSTALL.md` § 8.
 
-Les trois fichiers partagent des variables globales (`people`, `events`,
+4. **`almanarc.js`** (+ `almanarc.css`) — le bilan annuel en story plein
+   écran (`#almanarc-modal`) : construction des slides à partir de
+   `computeAlmanarcGroupe`/`computeAlmanarcPersonne` (`data.js`), lecteur
+   (progression, pause, gestes) et image à partager (canvas). Noms et titres
+   viennent d'une base ouverte en écriture : nœuds texte uniquement, jamais
+   `innerHTML`. Les artistes et salles sont déduits du titre `Artiste @ Salle`.
+   Maquette et intentions : `plans/almanarc-v2.md`.
+
+Ces fichiers partagent des variables globales (`people`, `events`,
 `allArcs`, `color`, etc. déclarées dans `data.js`) plutôt que d'être
 encapsulés — cohérent avec le choix "pas de bundler".
 

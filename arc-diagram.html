@@ -7,8 +7,9 @@
 <script src="https://d3js.org/d3.v7.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif:ital@1&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="almanarc.css">
 </head>
 <body>
 
@@ -149,42 +150,16 @@
   </div>
 </div>
 
-<!-- Almanarc : bilan annuel (groupe + par personne), cf. plans/almanarc.md.
-     Tout le contenu (options d'année, cartes, liste de personnes) est
-     rempli/togglé au runtime par chart.js. -->
-<div id="almanarc-modal" class="app-modal hidden">
-  <div class="app-modal-inner almanarc-inner">
-    <div class="app-modal-header">
-      <span class="app-modal-title">Almanarc</span>
-      <button id="almanarc-modal-close" class="app-modal-close">✕</button>
-    </div>
-
-    <select id="almanarc-year" class="almanarc-year-select"></select>
-
-    <div class="almanarc-tabs">
-      <button id="almanarc-tab-groupe" class="almanarc-tab active" type="button">Groupe</button>
-      <button id="almanarc-tab-personne" class="almanarc-tab" type="button">Par personne</button>
-    </div>
-
-    <div id="almanarc-view-groupe" class="almanarc-view">
-      <div id="almanarc-progress-groupe" class="almanarc-progress"></div>
-      <div class="almanarc-stage">
-        <button class="almanarc-nav almanarc-nav-prev" data-view="groupe" type="button" aria-label="Précédent">‹</button>
-        <div id="almanarc-cards-groupe" class="almanarc-slide-wrap"></div>
-        <button class="almanarc-nav almanarc-nav-next" data-view="groupe" type="button" aria-label="Suivant">›</button>
-      </div>
-    </div>
-
-    <div id="almanarc-view-personne" class="almanarc-view hidden">
-      <ul id="almanarc-personne-list" class="almanarc-people-strip"></ul>
-      <div id="almanarc-progress-personne" class="almanarc-progress"></div>
-      <div class="almanarc-stage">
-        <button class="almanarc-nav almanarc-nav-prev" data-view="personne" type="button" aria-label="Précédent">‹</button>
-        <div id="almanarc-cards-personne" class="almanarc-slide-wrap"></div>
-        <button class="almanarc-nav almanarc-nav-next" data-view="personne" type="button" aria-label="Suivant">›</button>
-      </div>
-    </div>
+<!-- Almanarc : bilan annuel en story plein écran, cf. plans/almanarc-v2.md.
+     Slides et barres de progression sont construites par almanarc.js. -->
+<div id="almanarc-modal" class="al-overlay hidden" role="dialog" aria-modal="true" aria-label="Almanarc">
+  <button id="almanarc-prev" class="almanarc-nav al-side" type="button" aria-label="Précédent">‹</button>
+  <div id="almanarc-story" class="al-story">
+    <div id="almanarc-bars" class="al-bars"></div>
+    <button id="almanarc-modal-close" class="al-close" type="button" aria-label="Fermer">✕</button>
+    <div id="almanarc-stage" class="al-stage" aria-live="polite"></div>
   </div>
+  <button id="almanarc-next" class="almanarc-nav al-side" type="button" aria-label="Suivant">›</button>
 </div>
 
 <!-- data.js : modèle statique (types/titres) + chargement Supabase + calcul des arcs -->
@@ -193,6 +168,8 @@
 <script src="storage.js"></script>
 <!-- chart.js : rendu D3, zoom, légendes, panneau d'ajout -->
 <script src="chart.js"></script>
+<!-- almanarc.js : bilan annuel en story -->
+<script src="almanarc.js"></script>
 
 </body>
 </html>

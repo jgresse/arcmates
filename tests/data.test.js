@@ -12,6 +12,7 @@ const {
   AVATAR_EMOJIS, buildPeople, computeArcsForPerson, applyRealtimeChange,
   needsIdentitySelection, needsProfileCompletion,
   availableYears, computeAlmanarcGroupe, computeAlmanarcPersonne,
+  parseConcertTitle, almanarcTimeline, almanarcProfile,
   diaporamaWindow
 } = require("../data.js");
 
@@ -191,99 +192,92 @@ test("availableYears() ne renvoie pas de doublon pour plusieurs évènements la 
   assert.deepEqual(availableYears(evts), [2021, 2020]);
 });
 
-test("computeAlmanarcGroupe() calcule le bilan d'une année avec des données", () => {
+test("computeAlmanarcGroupe() ne compte que l'année demandée et classe types et personnes", () => {
   const res = computeAlmanarcGroupe(2023, almanarcEvents, almanarcPeople);
 
-  assert.equal(res.year, 2023);
-  assert.equal(res.totalEvents, 4, "seuls les 4 évènements de 2023 comptent, pas e5 (2022)");
-
-  // Voyage et Concert sont à 2 chacun : Voyage l'emporte car il précède
-  // Concert dans EVENT_TYPES, indépendamment de l'ordre des évènements.
-  assert.deepEqual(res.topType, { type: "Voyage", count: 2 });
-
-  // p1 et p2 sont tous les deux taggés 3 fois (e1,e2,e4 / e1,e3,e4) : p1
-  // l'emporte car il précède p2 dans peopleList.
-  assert.equal(res.mostActivePerson.person.id, "p1");
-  assert.equal(res.mostActivePerson.count, 3);
-
-  // Seuls e1 (p1,p2) et e2 (p1) sont des voyages : p1 en a 2, p2 en a 1.
-  assert.equal(res.topTraveler.person.id, "p1");
-  assert.equal(res.topTraveler.count, 2);
-
-  // Paires co-taguées : (p1,p2) via e1+e4 = 2 ; (p2,p3) via e3+e4 = 2 ;
-  // (p1,p3) via e4 = 1. Ex-aequo (p1,p2)/(p2,p3) à 2 : (p1,p2) l'emporte car
-  // rencontrée en premier dans la double boucle sur peopleList.
-  assert.equal(res.topDuo.personA.id, "p1");
-  assert.equal(res.topDuo.personB.id, "p2");
-  assert.equal(res.topDuo.count, 2);
+  assert.equal(res.totalEvents, 4, "e5 (2022) ne compte pas");
+  assert.equal(res.previousCount, 1);
+  assert.deepEqual(res.bestOther, { year: 2022, count: 1 });
+  assert.deepEqual(res.history, [{ year: 2022, count: 1 }, { year: 2023, count: 4 }]);
+  // Ex-aequo : ordre de EVENT_TYPES, puis ordre de peopleList.
+  assert.deepEqual(res.types, [{ type: "Voyage", count: 2 }, { type: "Concert", count: 2 }]);
+  assert.deepEqual(res.ranking.map(r => [r.person.id, r.count]), [["p1", 3], ["p2", 3], ["p3", 2]]);
+  assert.equal(res.biggest.event.id, "e4");
+  assert.equal(res.biggest.count, 3);
+  assert.equal(res.peopleCount, 4);
+  assert.equal(res.months.reduce((a, b) => a + b), 4);
 });
 
-test("computeAlmanarcGroupe() sur une année sans aucun évènement : tout est null sauf year/totalEvents", () => {
+test("computeAlmanarcGroupe() : bestOther regarde aussi les années suivantes", () => {
+  const res = computeAlmanarcGroupe(2022, almanarcEvents, almanarcPeople);
+  assert.deepEqual(res.bestOther, { year: 2023, count: 4 });
+});
+
+test("computeAlmanarcGroupe() : nouvelles têtes, sauf sur la première année de la frise", () => {
+  assert.deepEqual(computeAlmanarcGroupe(2023, almanarcEvents, almanarcPeople).newcomers.map(p => p.id), ["p1", "p2"]);
+  assert.deepEqual(computeAlmanarcGroupe(2022, almanarcEvents, almanarcPeople).newcomers, []);
+});
+
+test("computeAlmanarcGroupe() sur une année vide", () => {
   const res = computeAlmanarcGroupe(2099, almanarcEvents, almanarcPeople);
-  assert.deepEqual(res, {
-    year: 2099,
-    totalEvents: 0,
-    topType: null,
-    mostActivePerson: null,
-    topTraveler: null,
-    topDuo: null
-  });
+  assert.equal(res.totalEvents, 0);
+  assert.equal(res.biggest, null);
+  assert.deepEqual(res.ranking, []);
+  assert.deepEqual(res.timeline, { nodes: [], arcs: [] });
 });
 
-test("computeAlmanarcGroupe() : ex-aequo sur topType résolu par l'ordre de EVENT_TYPES, pas par l'ordre des évènements", () => {
+test("computeAlmanarcGroupe() : concerts, salle à partir de 2 passages, durée des voyages", () => {
   const people = [{ id: "p1", nom: "Greg" }];
-  // Concert apparaît en premier dans le tableau, mais Voyage doit gagner car
-  // il précède Concert dans EVENT_TYPES.
-  const evts = [
-    { id: "e1", date: new Date(2023, 5, 1), type: "Concert", personnesTaguees: ["p1"] },
-    { id: "e2", date: new Date(2023, 5, 2), type: "Voyage", personnesTaguees: ["p1"] }
-  ];
-  assert.deepEqual(computeAlmanarcGroupe(2023, evts, people).topType, { type: "Voyage", count: 1 });
+  const evt = (id, type, titre, date, dateFin = null) => ({ id, type, titre, date, dateFin, personnesTaguees: ["p1"] });
+  const res = computeAlmanarcGroupe(2023, [
+    evt("e1", "Concert", "Placebo @ LDLC Arena", new Date(2023, 0, 1)),
+    evt("e2", "Concert", "Papa Roach @ ldlc arena", new Date(2023, 1, 1)),
+    evt("e3", "Concert", "Rock en Seine", new Date(2023, 2, 1)),
+    evt("e4", "Voyage", "Annecy", new Date(2023, 3, 1), new Date(2023, 3, 2)),
+    evt("e5", "Voyage", "Londres", new Date(2023, 4, 1))
+  ], people);
+
+  assert.deepEqual(res.concerts.map(c => c.artist), ["Placebo", "Papa Roach", "Rock en Seine"]);
+  assert.deepEqual(res.topVenue, { venue: "LDLC Arena", count: 2 });
+  assert.deepEqual(res.voyages.map(v => v.days), [2, null]);
 });
 
-test("computeAlmanarcGroupe() : topDuo compte les 3 paires d'un évènement taguant 3 personnes", () => {
-  const people = [{ id: "p1" }, { id: "p2" }, { id: "p3" }];
-  const evts = [
-    { id: "e1", date: new Date(2023, 0, 1), type: "Concert", personnesTaguees: ["p1", "p2", "p3"] }
-  ];
-  const res = computeAlmanarcGroupe(2023, evts, people);
-  // Une seule occurrence de chaque paire => (p1,p2), rencontrée en premier
-  // dans la double boucle, l'emporte (toutes à 1, pas de count strictement
-  // supérieur pour la déloger).
-  assert.equal(res.topDuo.personA.id, "p1");
-  assert.equal(res.topDuo.personB.id, "p2");
-  assert.equal(res.topDuo.count, 1);
+test("parseConcertTitle() sépare artiste et salle sur le dernier @", () => {
+  assert.deepEqual(parseConcertTitle("Foals @ Nîmes"), { artist: "Foals", venue: "Nîmes" });
+  assert.deepEqual(parseConcertTitle("Rock en Seine"), { artist: "Rock en Seine", venue: null });
+  assert.deepEqual(parseConcertTitle("Foals @ "), { artist: "Foals", venue: null });
 });
 
-test("computeAlmanarcPersonne() calcule le bilan d'une personne avec des évènements cette année", () => {
-  const res = computeAlmanarcPersonne("p1", 2023, almanarcEvents, almanarcPeople);
-
-  assert.equal(res.personId, "p1");
-  assert.equal(res.year, 2023);
-  assert.equal(res.totalEvents, 3, "e1, e2, e4 taguent p1 en 2023 (pas e3, pas e5 de 2022)");
-  assert.deepEqual(res.topType, { type: "Voyage", count: 2 });
-
-  // Paires impliquant p1 : (p1,p2) via e1+e4 = 2, (p1,p3) via e4 = 1.
-  assert.equal(res.topMate.person.id, "p2");
-  assert.equal(res.topMate.count, 2);
+test("almanarcTimeline() relie les évènements consécutifs de chaque personne", () => {
+  const { nodes, arcs } = almanarcTimeline(almanarcEvents.slice(0, 4), almanarcPeople);
+  assert.deepEqual(nodes.map(n => n.size), [2, 1, 2, 3]);
+  assert.deepEqual(arcs.map(a => [a.personId, a.rank, a.from, a.to]), [
+    ["p1", 0, 0, 1], ["p1", 0, 1, 3],
+    ["p2", 1, 0, 2], ["p2", 1, 2, 3],
+    ["p3", 2, 2, 3]
+  ]);
 });
 
-test("computeAlmanarcPersonne() sur une personne sans évènement cette année : tout est null sauf personId/year/totalEvents", () => {
+test("computeAlmanarcPersonne() : rang, mates (elle-même exclue) et profil", () => {
+  const res = computeAlmanarcPersonne("p3", 2023, almanarcEvents, almanarcPeople);
+  assert.equal(res.totalEvents, 2);
+  assert.equal(res.rank, 3);
+  assert.deepEqual(res.topMates.map(m => [m.person.id, m.count]), [["p2", 2], ["p1", 1]]);
+  assert.equal(res.profile, "pit");
+});
+
+test("computeAlmanarcPersonne() sans évènement cette année-là", () => {
   const res = computeAlmanarcPersonne("p4", 2023, almanarcEvents, almanarcPeople);
-  assert.deepEqual(res, { personId: "p4", year: 2023, totalEvents: 0, topType: null, topMate: null });
+  assert.equal(res.totalEvents, 0);
+  assert.equal(res.rank, null);
+  assert.equal(res.profile, null);
+  assert.deepEqual(res.topMates, []);
 });
 
-test("computeAlmanarcPersonne() : topMate exclut la personne elle-même", () => {
-  // p1 est le seul tagué sur tous ses évènements d'une année donnée => aucun
-  // mate possible, même si personCounts contiendrait p1 s'il n'était pas
-  // explicitement exclu de la recherche.
-  const people = [{ id: "p1" }];
-  const evts = [
-    { id: "e1", date: new Date(2023, 0, 1), type: "Concert", personnesTaguees: ["p1"] }
-  ];
-  const res = computeAlmanarcPersonne("p1", 2023, evts, people);
-  assert.equal(res.totalEvents, 1);
-  assert.equal(res.topMate, null);
+test("almanarcProfile() : un seul évènement, type dominant ou mélange", () => {
+  assert.equal(almanarcProfile([{ type: "Concert", count: 1 }], 1), "comete");
+  assert.equal(almanarcProfile([{ type: "Voyage", count: 2 }, { type: "Concert", count: 1 }], 3), "passeport");
+  assert.equal(almanarcProfile([{ type: "Voyage", count: 1 }, { type: "Concert", count: 1 }], 2), "touche");
 });
 
 test("diaporamaWindow() centre la fenêtre sur currentDate et retient le voisin le plus proche", () => {

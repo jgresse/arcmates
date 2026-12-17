@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Almanarc v2 — maquette</title>
+<!-- Maquette statique (cf. plans/almanarc-v2.md) : données 2026 recopiées à la main,
+     aucun appel à Supabase, rien n'est branché sur l'app. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0b0b0b; color: #fff; font-family: "Space Grotesk", system-ui, sans-serif; overflow: hidden; }
+
+  /* ---------- lecteur ---------- */
+  #player { height: 100vh; height: 100dvh; display: flex; align-items: flex-start; justify-content: center; }
+  #story {
+    position: relative; overflow: hidden; container-type: size;
+    width: min(100vw, calc((100dvh - 56px) * .5625)); height: calc(100dvh - 56px);
+    touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer;
+  }
+  #bars { position: absolute; z-index: 5; top: 2.5cqw; left: 3cqw; right: 3cqw; display: flex; gap: 1.2cqw; }
+  #bars span { flex: 1; height: 1cqw; border-radius: 9px; background: rgba(127,127,127,.45); overflow: hidden; }
+  #bars i { display: block; height: 100%; width: 0; background: #fff; mix-blend-mode: difference; }
+  #bars .done i { width: 100%; }
+  #bars .current i { animation: fill var(--duration) linear forwards; }
+  .paused #bars .current i, .paused .slide * { animation-play-state: paused !important; }
+  @keyframes fill { to { width: 100%; } }
+  #toggle {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 10px; z-index: 10; white-space: nowrap; cursor: pointer;
+    font: 700 13px "Space Grotesk", system-ui, sans-serif;
+    background: #fff; color: #000; border: 0; border-radius: 99px; padding: 10px 16px;
+  }
+
+  /* ---------- planche (toutes les slides) ---------- */
+  #board { display: none; height: 100dvh; overflow: auto; padding: 24px 24px 80px; }
+  #board .grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  #board .cell { container-type: size; aspect-ratio: 9 / 16; position: relative; overflow: hidden; border-radius: 14px; }
+  #board .slide * { animation: none !important; }
+  body.board #player { display: none; }
+  body.board #board { display: block; }
+
+  /* ---------- base des slides ---------- */
+  .slide {
+    position: absolute; inset: 0; overflow: hidden; background: var(--bg); color: var(--fg);
+    padding: 11cqw 7cqw 8cqw; display: flex; flex-direction: column;
+  }
+  .slide > *:not(.deco) { position: relative; z-index: 1; }
+  .deco { position: absolute; pointer-events: none; }
+  .display { font-family: Anton, Impact, "Arial Narrow", sans-serif; font-weight: 400; text-transform: uppercase; line-height: .94; }
+  .kicker { font-weight: 700; font-size: 5.2cqw; line-height: 1.3; }
+  .foot { margin-top: auto; font-weight: 700; font-size: 4.4cqw; line-height: 1.4; }
+  .chip { display: inline-block; background: var(--fg); color: var(--bg); border-radius: 99px; padding: 1.6cqw 3.6cqw; font-weight: 700; font-size: 4.2cqw; }
+
+  .in   { animation: in .7s cubic-bezier(.2,.9,.2,1) backwards; }
+  .pop  { animation: pop .8s cubic-bezier(.2,1.6,.4,1) backwards; }
+  @keyframes in  { from { opacity: 0; transform: translateY(9cqw); } }
+  @keyframes pop { from { opacity: 0; transform: scale(.3) rotate(-12deg); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes draw { from { stroke-dashoffset: 1; } }
+  @keyframes marquee { to { transform: translateX(-50%); } }
+  @keyframes grow-x { from { transform: scaleX(0); } }
+  @keyframes grow-y { from { transform: scaleY(0); } }
+  .arcs path { fill: none; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 1; animation: draw 1.6s ease-out backwards; }
+
+  /* 1 — couverture */
+  .s1 { --bg: #4b1df2; --fg: #d7ff3a; }
+  .s1 h1 { font-size: 27cqw; }
+  .s1 .year { font-size: 47cqw; color: #fff; }
+  .s1 .choices { margin-top: auto; display: grid; gap: 3cqw; }
+  .s1 .choice { border: .8cqw solid var(--fg); border-radius: 99px; padding: 3.6cqw; text-align: center; font-weight: 700; font-size: 5cqw; }
+  .s1 .choice.on { background: var(--fg); color: var(--bg); }
+  .s1 .arcs { right: -30cqw; top: 22cqw; width: 66cqw; }
+
+  /* 2 — le chiffre */
+  .s2 { --bg: #ff4d8d; --fg: #2b0015; }
+  .s2 .big { font-size: 96cqw; line-height: .9; text-align: center; margin: 4cqw 0 0; }
+  .s2 .word { font-size: 18cqw; text-align: center; }
+  .s2 .years { display: flex; align-items: flex-end; gap: 1.2cqw; height: 34cqw; margin-top: 6cqw; }
+  .s2 .years b { flex: 1; background: rgba(43,0,21,.35); transform-origin: bottom; animation: grow-y .8s cubic-bezier(.2,.9,.2,1) backwards; }
+  .s2 .years b:last-child { background: #fff; }
+  .s2 .axis { display: flex; justify-content: space-between; font-weight: 700; font-size: 3.6cqw; margin-top: 1.5cqw; }
+  .s2 .rings { width: 150cqw; height: 150cqw; left: -25cqw; top: 2cqw; border-radius: 50%;
+    background: repeating-radial-gradient(circle, rgba(255,255,255,.2) 0 4cqw, transparent 4cqw 9cqw); }
+
+  /* 3 — bande-son */
+  .s3 { --bg: #c8f53b; --fg: #0c2a1e; text-align: center; }
+  .s3 h2 { font-size: 12cqw; }
+  .s3 .bill { margin: auto 0; }
+  .s3 .act { border-top: .7cqw solid var(--fg); padding: 1.6cqw 0 1cqw; }
+  .s3 .act strong { display: block; font-family: Anton, Impact, sans-serif; font-weight: 400; text-transform: uppercase; line-height: 1; }
+  .s3 .act small { font-weight: 700; font-size: 3.5cqw; }
+  .s3 .marquee { position: relative; margin: 0 -7cqw; background: var(--fg); color: var(--bg); overflow: hidden; white-space: nowrap; padding: 2cqw 0; transform: rotate(-3deg) scale(1.04); }
+  .s3 .marquee div { display: inline-block; font: 400 7cqw Anton, Impact, sans-serif; text-transform: uppercase; animation: marquee 12s linear infinite; }
+
+  /* 4 — plus gros rassemblement */
+  .s4 { --bg: #ff5a1f; --fg: #0b1440; }
+  .s4 .q { font-size: 10.5cqw; }
+  .s4 .answer { animation-delay: 1.6s; }
+  .s4 h2 { font-size: 29cqw; color: #fff; margin-top: 5cqw; }
+  .s4 .crowd { display: flex; flex-wrap: wrap; gap: 1.6cqw; margin-top: 4cqw; }
+  .s4 .crowd span { animation: pop .6s cubic-bezier(.2,1.6,.4,1) backwards; }
+  .s4 .chip { padding: 1.2cqw 3cqw; font-size: 3.8cqw; }
+  .s4 .sun { width: 95cqw; height: 95cqw; right: -48cqw; bottom: -42cqw; border-radius: 50%; animation: spin 30s linear infinite;
+    background: repeating-conic-gradient(#ffb21f 0 10deg, transparent 10deg 20deg); }
+
+  /* 5 — top présences */
+  .s5 { --bg: #1f3bff; --fg: #fff4d6; }
+  .s5 h2 { font-size: 17cqw; margin-bottom: 7cqw; }
+  .s5 .rank { display: grid; grid-template-columns: 14cqw 1fr; align-items: center; margin-bottom: 5cqw; }
+  .s5 .n { font: 400 17cqw/1 Anton, Impact, sans-serif; }
+  .s5 .name { font: 400 10cqw/1.1 Anton, Impact, sans-serif; text-transform: uppercase; }
+  .s5 .bar { height: 7cqw; background: var(--fg); margin-top: 1.5cqw; transform-origin: left; animation: grow-x 1s .4s cubic-bezier(.2,.9,.2,1) backwards;
+    color: var(--bg); font-weight: 700; font-size: 4.4cqw; line-height: 7cqw; text-align: right; padding-right: 2cqw; }
+  .s5 .tied { display: flex; flex-wrap: wrap; gap: 2cqw; margin-top: 2.5cqw; }
+  .s5 .waves { left: 0; bottom: 0; width: 100%; height: 40cqw; }
+
+  /* 6 — profil */
+  .s6 { --bg: #ffd21f; --fg: #2a0a4a; }
+  .s6 h2 { font-size: 23cqw; margin-top: 2cqw; }
+  .s6 .shape { align-self: center; width: 46cqw; height: 46cqw; margin: 4cqw 0; }
+  .s6 .shape svg { width: 100%; height: 100%; animation: spin 24s linear infinite; }
+  .s6 .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2cqw; margin-top: auto; }
+  .s6 .stats div { border-top: .8cqw solid var(--fg); padding-top: 1.5cqw; font-weight: 700; font-size: 3.6cqw; }
+  .s6 .stats b { display: block; font: 400 13cqw/1.05 Anton, Impact, sans-serif; }
+
+  /* 7 — bouquet final */
+  .s7 { --bg: #24067a; --fg: #fff; padding: 7cqw 5cqw 5cqw; text-align: center; }
+  .s7 .burst { left: -75cqw; top: -45cqw; width: 250cqw; height: 250cqw; border-radius: 50%; animation: spin 50s linear infinite;
+    background: repeating-conic-gradient(rgba(255,255,255,.07) 0 7deg, transparent 7deg 15deg); }
+  .s7 .confetti i { position: absolute; width: 2.4cqw; height: 2.4cqw; animation: fall linear infinite; }
+  @keyframes fall { from { transform: translateY(-70cqw) rotate(0); opacity: 0; } 15%, 80% { opacity: 1; } to { transform: translateY(70cqw) rotate(540deg); opacity: 0; } }
+  .s7 h2 { font-size: 21cqw; color: #d7ff3a; text-shadow: .9cqw .9cqw 0 #ff4d8d, 1.8cqw 1.8cqw 0 #ff5a1f; }
+  .s7 .yearline { display: flex; align-items: center; justify-content: center; gap: 4cqw; margin-top: 2cqw; }
+  .s7 .yearline p { font-size: 29cqw; line-height: .95; }
+  .s7 .sticker { width: 30cqw; height: 30cqw; flex: none; }
+  .s7 .sticker svg { width: 100%; height: 100%; animation: spin 12s linear infinite; }
+  .s7 .sticker { position: relative; }
+  .s7 .sticker b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 400 15cqw/1 Anton, Impact, sans-serif; color: #24067a; }
+  .s7 .frise { width: 100%; height: 36cqw; flex: none; margin-top: 1cqw; overflow: visible; }
+  .s7 .frise path { fill: none; stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 1; animation: draw 1.4s ease-out backwards; }
+  .s7 .frise circle { fill: #fff; stroke: #24067a; stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: pop .6s cubic-bezier(.2,1.6,.4,1) backwards; }
+  .s7 .caption { font-weight: 700; font-size: 3.5cqw; margin-bottom: 2.5cqw; }
+  .s7 .tiles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.8cqw; }
+  .s7 .tiles div { border-radius: 2.5cqw; padding: 2cqw 1cqw; font-weight: 700; font-size: 3.1cqw; line-height: 1.25; transform: rotate(var(--tilt));
+    animation: pop .7s cubic-bezier(.2,1.6,.4,1) backwards; box-shadow: 1cqw 1cqw 0 rgba(0,0,0,.3); }
+  .s7 .tiles b { display: block; font: 400 9cqw/1.1 Anton, Impact, sans-serif; text-transform: uppercase; }
+  .s7 .tape { flex: none; position: relative; margin: auto -8cqw 0; background: #d7ff3a; color: #24067a; white-space: nowrap; overflow: hidden; padding: 1.4cqw 0; transform: rotate(-3deg); text-align: left; }
+  .s7 .tape div { display: inline-block; font: 400 6.4cqw Anton, Impact, sans-serif; text-transform: uppercase; animation: marquee 10s linear infinite; }
+  .s7 .share { margin-top: 3.5cqw; background: #fff; color: #000; border-radius: 99px; padding: 3.4cqw; font-weight: 700; font-size: 4.8cqw; animation: beat 1.4s ease-in-out infinite; }
+  @keyframes beat { 50% { transform: scale(1.04); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .slide * { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<main id="player">
+  <div id="story" aria-live="polite">
+    <div id="bars"></div>
+  </div>
+</main>
+<div id="board"><div class="grid"></div></div>
+<button id="toggle" type="button">Toutes les slides</button>
+
+<template id="slides">
+
+  <section class="slide s1">
+    <svg class="deco arcs" viewBox="0 0 200 400" aria-hidden="true">
+      <path pathLength="1" stroke="#ff4d8d" d="M180 20 A90 90 0 0 0 180 200"/>
+      <path pathLength="1" stroke="#d7ff3a" d="M180 80 A120 120 0 0 0 180 320" style="animation-delay:.3s"/>
+      <path pathLength="1" stroke="#ff5a1f" d="M180 160 A60 60 0 0 0 180 280" style="animation-delay:.6s"/>
+    </svg>
+    <p class="kicker in">Arcmates présente</p>
+    <h1 class="display in" style="animation-delay:.1s">Alma<br>narc</h1>
+    <p class="display year pop" style="animation-delay:.3s">26</p>
+    <div class="choices in" style="animation-delay:.6s">
+      <div class="choice on">Le groupe</div>
+      <div class="choice">Moi</div>
+      <div class="choice">Quelqu'un d'autre</div>
+    </div>
+  </section>
+
+  <section class="slide s2">
+    <div class="deco rings"></div>
+    <p class="kicker in">Cette année, le groupe a empilé</p>
+    <p class="display big pop" style="animation-delay:.3s">7</p>
+    <p class="display word in" style="animation-delay:.6s">évènements</p>
+    <div class="years">
+      <!-- 2008 → 2026, hauteur = nombre d'évènements (max 7) -->
+      <b style="height:14%"></b><b style="height:14%"></b><b style="height:43%"></b><b style="height:43%"></b><b style="height:29%"></b><b style="height:57%"></b><b style="height:57%"></b><b style="height:29%"></b><b style="height:57%"></b><b style="height:57%"></b><b style="height:29%"></b><b style="height:43%"></b><b style="height:1%"></b><b style="height:1%"></b><b style="height:14%"></b><b style="height:1%"></b><b style="height:1%"></b><b style="height:43%"></b><b style="height:100%;animation-delay:1s"></b>
+    </div>
+    <div class="axis"><span>2008</span><span>2026</span></div>
+    <p class="foot in" style="animation-delay:1.3s">Record absolu de la frise. L'ancien était à 4, et vous étiez à 3 l'an dernier.</p>
+  </section>
+
+  <section class="slide s3">
+    <p class="kicker in">5 concerts. Voici l'affiche.</p>
+    <h2 class="display in" style="animation-delay:.15s">La bande-son<br>2026</h2>
+    <div class="bill">
+      <div class="act in" style="animation-delay:.3s"><strong style="font-size:12.5cqw">Linkin Park</strong><small>Groupama Stadium · 16 juin</small></div>
+      <div class="act in" style="animation-delay:.45s"><strong style="font-size:11cqw">Rock en Seine</strong><small>29 août</small></div>
+      <div class="act in" style="animation-delay:.6s"><strong style="font-size:14cqw">Placebo</strong><small>LDLC Arena · 23 novembre</small></div>
+      <div class="act in" style="animation-delay:.75s"><strong style="font-size:11cqw">Slift</strong><small>Transbordeur · 2 décembre</small></div>
+      <div class="act in" style="animation-delay:.9s"><strong style="font-size:11cqw">Papa Roach</strong><small>LDLC Arena · 6 décembre</small></div>
+    </div>
+    <div class="marquee"><div>LDLC Arena, votre salle de l'année ✦ 2 passages ✦&nbsp;</div><div>LDLC Arena, votre salle de l'année ✦ 2 passages ✦&nbsp;</div></div>
+  </section>
+
+  <section class="slide s4">
+    <div class="deco sun"></div>
+    <p class="display q in">Votre plus gros rassemblement, c'était…</p>
+    <div class="answer in">
+      <h2 class="display">Bali<br>Party</h2>
+      <p class="kicker">6 septembre · 12 personnes</p>
+    </div>
+    <div class="crowd">
+      <span class="chip" style="animation-delay:2.0s">Antho</span><span class="chip" style="animation-delay:2.1s">Ben</span><span class="chip" style="animation-delay:2.2s">Butch</span><span class="chip" style="animation-delay:2.3s">Delph</span><span class="chip" style="animation-delay:2.4s">Dirty</span><span class="chip" style="animation-delay:2.5s">Fabz</span><span class="chip" style="animation-delay:2.6s">Fira ✦</span><span class="chip" style="animation-delay:2.7s">Guillaume</span><span class="chip" style="animation-delay:2.8s">Juliette</span><span class="chip" style="animation-delay:2.9s">Laeti ✦</span><span class="chip" style="animation-delay:3.0s">Martine</span><span class="chip" style="animation-delay:3.1s">Rich</span>
+    </div>
+    <p class="foot in" style="animation-delay:3.4s">✦ Fira et Laeti :<br>nouvelles têtes sur la frise</p>
+  </section>
+
+  <section class="slide s5">
+    <svg class="deco waves" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="#ff4d8d" d="M0 70 Q50 20 100 70 T200 70 T300 70 T400 70 V160 H0Z"/>
+      <path fill="#d7ff3a" d="M0 115 Q50 75 100 115 T200 115 T300 115 T400 115 V160 H0Z"/>
+    </svg>
+    <p class="kicker in">16 personnes sur 22 ont fait 2026.</p>
+    <h2 class="display in" style="animation-delay:.15s">Les plus<br>présents</h2>
+    <div class="rank in" style="animation-delay:.3s">
+      <span class="n">1</span><div><p class="name">Dirty</p><div class="bar" style="width:100%">7 / 7</div></div>
+    </div>
+    <div class="rank in" style="animation-delay:.5s">
+      <span class="n">2</span><div><p class="name">Fabz</p><div class="bar" style="width:43%">3</div></div>
+    </div>
+    <div class="rank in" style="animation-delay:.7s">
+      <span class="n">3</span><div><p class="name">Six ex æquo à 2</p>
+        <div class="tied"><span class="chip">Antho</span><span class="chip">Butch</span><span class="chip">Guillaume</span><span class="chip">Laeti</span><span class="chip">Pauline</span><span class="chip">Rich</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide s6">
+    <p class="kicker in">Fabz, ton profil 2026 :</p>
+    <h2 class="display in" style="animation-delay:.2s">Touche<br>-à-tout</h2>
+    <div class="shape pop" style="animation-delay:.6s">
+      <svg viewBox="-100 -100 200 200" aria-hidden="true">
+        <circle r="96" fill="#ff4d8d"/>
+        <path fill="#4b1df2" d="M0 -92 L80 46 L-80 46Z"/>
+        <rect x="-40" y="-40" width="80" height="80" fill="#c8f53b" transform="rotate(45)"/>
+        <circle r="24" fill="#2a0a4a"/>
+      </svg>
+    </div>
+    <p class="kicker in" style="animation-delay:.9s">Un concert, un voyage, une fête : aucun type ne te résume.</p>
+    <div class="stats in" style="animation-delay:1.1s">
+      <div><b>3</b>évènements</div>
+      <div><b>2e</b>du groupe</div>
+      <div><b>3/3</b>avec Dirty</div>
+    </div>
+  </section>
+
+  <section class="slide s7">
+    <div class="deco burst"></div>
+    <div class="deco confetti" style="inset:0"></div>
+    <h2 class="display pop">Almanarc</h2>
+    <div class="yearline">
+      <p class="display in" style="animation-delay:.2s">2026</p>
+      <div class="sticker pop" style="animation-delay:.6s">
+        <svg viewBox="-60 -60 120 120" aria-hidden="true">
+          <circle r="58" fill="#ffd21f"/>
+          <circle r="35" fill="#fff"/>
+          <path id="ring" fill="none" d="M0 -43 A43 43 0 1 1 -0.1 -43"/>
+          <text font-family="Space Grotesk, sans-serif" font-weight="700" font-size="11.5" fill="#24067a"><textPath href="#ring" textLength="266">RECORD DE LA FRISE ✦ RECORD ✦</textPath></text>
+        </svg>
+        <b>7</b>
+      </div>
+    </div>
+    <svg class="frise" viewBox="0 8 400 156" role="img" aria-label="Les 7 évènements de 2026 reliés par un arc par personne"></svg>
+    <p class="caption in" style="animation-delay:1.2s">Votre année en arcs. Le gros point : la Bali Party.</p>
+    <div class="tiles">
+      <div style="--tilt:-3deg;background:#ff5a1f;color:#0b1440;animation-delay:1.3s"><b>12</b>à la Bali Party</div>
+      <div style="--tilt:2deg;background:#ff4d8d;color:#2b0015;animation-delay:1.45s"><b>5</b>concerts</div>
+      <div style="--tilt:-2deg;background:#c8f53b;color:#0c2a1e;animation-delay:1.6s"><b>×2</b>LDLC Arena</div>
+      <div style="--tilt:2deg;background:#fff4d6;color:#1f3bff;animation-delay:1.75s"><b>7/7</b>Dirty</div>
+      <div style="--tilt:-2deg;background:#ffd21f;color:#2a0a4a;animation-delay:1.9s"><b>n°2</b>Fabz</div>
+      <div style="--tilt:3deg;background:#1f3bff;color:#fff;animation-delay:2.05s"><b>+2</b>Fira et Laeti</div>
+    </div>
+    <div class="tape"><div>Rendez-vous en 2027 ✦&nbsp;</div><div>Rendez-vous en 2027 ✦&nbsp;</div></div>
+    <div class="share">Partager l'image</div>
+  </section>
+
+</template>
+
+<script>
+  const source = [...document.getElementById("slides").content.children];
+  const story = document.getElementById("story");
+  const bars = document.getElementById("bars");
+  const toggle = document.getElementById("toggle");
+  let index = 0;
+  let timer, startedAt, remaining, downAt;
+  const DURATION = 10000;
+  story.style.setProperty("--duration", `${DURATION}ms`);
+
+  // Finale : la frise 2026 (évènements espacés régulièrement, un arc par personne
+  // entre deux de ses évènements consécutifs) et les confettis.
+  (function buildFinale() {
+    const finale = source.at(-1);
+    const svgNode = (tag, attrs) => {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+      return node;
+    };
+    const frise = finale.querySelector(".frise");
+    const x = i => 20 + i * 60;
+    const guests = [3, 2, 5, 12, 2, 2, 4]; // personnes par évènement
+    // [indices des évènements de la personne, couleur, au-dessus (1) / en dessous (0), hauteur]
+    const people = [
+      [[0, 1, 2, 3, 4, 5, 6], "#d7ff3a", 1, 1.15], // Dirty
+      [[1, 3, 5], "#ffd21f", 0, .95],  // Fabz
+      [[3, 6], "#ff4d8d", 1, .95],     // Antho
+      [[3, 6], "#ff5a1f", 1, .78],     // Butch
+      [[3, 6], "#4dd8ff", 1, .61],     // Guillaume
+      [[2, 3], "#c8f53b", 0, 1.3],     // Laeti
+      [[2, 4], "#b69cff", 0, .9],      // Pauline
+      [[2, 3], "#ff8fb8", 0, .8]       // Rich
+    ];
+    let n = 0;
+    people.forEach(([at, color, above, height]) => {
+      at.slice(1).forEach((to, k) => {
+        const from = at[k];
+        const r = (x(to) - x(from)) / 2;
+        const path = svgNode("path", { pathLength: 1, stroke: color, d: `M${x(from)} 100 A${r} ${r * height} 0 0 ${above} ${x(to)} 100` });
+        path.style.animationDelay = `${.6 + n++ * .09}s`;
+        frise.appendChild(path);
+      });
+    });
+    guests.forEach((count, i) => {
+      const dot = svgNode("circle", { cx: x(i), cy: 100, r: 2 + Math.sqrt(count) * 3.6 });
+      dot.style.animationDelay = `${.5 + i * .15}s`;
+      frise.appendChild(dot);
+    });
+
+    const confetti = finale.querySelector(".confetti");
+    const colors = ["#d7ff3a", "#ff4d8d", "#ff5a1f", "#ffd21f", "#4dd8ff", "#fff"];
+    for (let i = 0; i < 44; i++) {
+      const piece = document.createElement("i");
+      piece.style.left = `${(i * 37) % 100}%`;
+      piece.style.top = `${(i * 61) % 100}%`;
+      piece.style.background = colors[i % colors.length];
+      if (i % 3 === 0) piece.style.borderRadius = "50%";
+      if (i % 3 === 1) piece.style.height = "1cqw";
+      piece.style.animationDuration = `${4 + (i % 5)}s`;
+      piece.style.animationDelay = `${-(i % 9) * .7}s`;
+      confetti.appendChild(piece);
+    }
+  })();
+
+  source.forEach(() => bars.appendChild(document.createElement("span")).appendChild(document.createElement("i")));
+  const grid = document.querySelector("#board .grid");
+  source.forEach(slide => {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.appendChild(slide.cloneNode(true));
+    grid.appendChild(cell);
+  });
+
+  function schedule(ms) {
+    clearTimeout(timer);
+    remaining = ms;
+    startedAt = performance.now();
+    if (index < source.length - 1) timer = setTimeout(() => show(index + 1), ms);
+  }
+
+  function show(i) {
+    index = Math.max(0, Math.min(source.length - 1, i));
+    story.querySelector(".slide")?.remove();
+    story.appendChild(source[index].cloneNode(true));
+    [...bars.children].forEach((bar, k) => {
+      bar.className = "";
+      void bar.offsetWidth; // relance l'animation de la barre courante
+      bar.className = k < index ? "done" : k === index ? "current" : "";
+    });
+    story.classList.remove("paused");
+    schedule(DURATION);
+  }
+
+  // Maintenir = pause ; taper = gauche (tiers) recule, le reste avance.
+  story.addEventListener("pointerdown", () => {
+    downAt = performance.now();
+    clearTimeout(timer);
+    remaining -= downAt - startedAt;
+    story.classList.add("paused");
+  });
+  story.addEventListener("pointerup", event => {
+    story.classList.remove("paused");
+    if (performance.now() - downAt > 250) { schedule(Math.max(remaining, 0)); return; }
+    const box = story.getBoundingClientRect();
+    show(event.clientX - box.left < box.width / 3 ? index - 1 : index + 1);
+  });
+  story.addEventListener("pointercancel", () => { story.classList.remove("paused"); schedule(Math.max(remaining, 0)); });
+  document.addEventListener("keydown", event => {
+    if (event.key === "ArrowRight") show(index + 1);
+    if (event.key === "ArrowLeft") show(index - 1);
+  });
+  toggle.addEventListener("click", () => {
+    const board = document.body.classList.toggle("board");
+    toggle.textContent = board ? "Lire la story" : "Toutes les slides";
+    board ? clearTimeout(timer) : show(index);
+  });
+
+  show(0);
+</script>
+</body>
+</html>
